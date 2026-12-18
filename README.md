@@ -89,7 +89,9 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Open **http://203.252.136.17:60909** in your browser, and **http://203.252.136.17:60909/3d** for 3D Seoul.
+Then open **http://127.0.0.1:5000** in your browser (and **http://127.0.0.1:5000/3d** for 3D Seoul). That is the copy running on your own computer.
+
+The live version on the course server is at **http://203.252.136.17:60909** (3D: **http://203.252.136.17:60909/3d**). See [Live demo](#live-demo).
 
 ### Rebuilding the 3D map data (optional)
 
