@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Seoul 3D · Live Weather — Skycast</title>
+  <meta name="theme-color" content="#0b1020" />
+  <link rel="icon" href="https://cdn.jsdelivr.net/gh/basmilius/weather-icons/production/fill/all/partly-cloudy-day.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/seoul3d.css') }}" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="3D map of Seoul"></canvas>
+  <div id="labels" class="labels" aria-hidden="true"></div>
+  <div id="tooltip" class="tooltip hidden"></div>
+
+  <!-- Loading screen -->
+  <div id="loader" class="loader">
+    <img src="https://cdn.jsdelivr.net/gh/basmilius/weather-icons/production/fill/all/partly-cloudy-day.svg" alt="" />
+    <h2>Seoul 3D</h2>
+    <p id="loaderText">Unfolding Seoul's terrain…</p>
+    <div class="progress"><i id="loaderBar"></i></div>
+  </div>
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <a class="brand" href="/">
+      <img src="https://cdn.jsdelivr.net/gh/basmilius/weather-icons/production/fill/all/partly-cloudy-day.svg" alt="" />
+      <span>Skycast</span>
+    </a>
+    <nav class="tabs">
+      <a href="/">Dashboard</a>
+      <a href="/3d" class="active">3D Seoul</a>
+    </nav>
+    <div class="top-actions">
+      <button class="icon-btn" id="panelBtn" title="Show / hide controls" aria-label="Show or hide controls">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <button class="icon-btn" id="fullscreenBtn" title="Full screen" aria-label="Full screen">
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Left control panel -->
+  <aside class="panel" id="panel">
+    <section class="now" id="now">
+      <img id="nowIcon" alt="" />
+      <div>
+        <div class="now-temp"><span id="nowTemp">--</span><small id="nowUnit">°C</small></div>
+        <div class="now-text" id="nowText">Loading live weather…</div>
+        <div class="now-sub" id="nowSub">Seoul · 서울</div>
+      </div>
+    </section>
+
+    <section>
+      <h3>Weather in scene <span class="badge" id="liveBadge">● LIVE</span></h3>
+      <div class="chips" id="weatherChips">
+        <button data-w="live" class="active">Live</button>
+        <button data-w="clear">Clear</button>
+        <button data-w="cloudy">Cloudy</button>
+        <button data-w="rain">Rain</button>
+        <button data-w="snow">Snow</button>
+        <button data-w="storm">Storm</button>
+        <button data-w="fog">Fog</button>
+      </div>
+    </section>
+
+    <section>
+      <h3>Time of day <span class="muted" id="timeLabel">--:--</span></h3>
+      <div class="time-row">
+        <button class="chip-btn active" id="timeLive">Now</button>
+        <input type="range" id="timeSlider" min="0" max="24" step="0.25" value="12" aria-label="Time of day" />
+      </div>
+    </section>
+
+    <section>
+      <h3>Season</h3>
+      <div class="chips" id="seasonChips">
+        <button data-s="live" class="active">Now</button>
+        <button data-s="spring">Spring</button>
+        <button data-s="summer">Summer</button>
+        <button data-s="autumn">Autumn</button>
+        <button data-s="winter">Winter</button>
+      </div>
+    </section>
+
+    <section>
+      <h3>Layers</h3>
+      <label class="toggle"><input type="checkbox" id="tTemp" /><span></span>Temperature map</label>
+      <label class="toggle"><input type="checkbox" id="tBorders" checked /><span></span>District borders</label>
+      <label class="toggle"><input type="checkbox" id="tLabels" checked /><span></span>Labels</label>
+      <label class="toggle"><input type="checkbox" id="tBuildings" checked /><span></span>Buildings</label>
+      <label class="toggle"><input type="checkbox" id="tClouds" checked /><span></span>Clouds</label>
+      <label class="toggle"><input type="checkbox" id="tTrees" checked /><span></span>Trees</label>
+      <label class="toggle"><input type="checkbox" id="tTraffic" checked /><span></span>Traffic &amp; trains</label>
+      <label class="toggle"><input type="checkbox" id="tBoats" checked /><span></span>Boats &amp; planes</label>
+      <div class="slider-row">
+        <span>Height</span>
+        <input type="range" id="exag" min="1" max="5" step="0.5" value="1.5" aria-label="Vertical exaggeration" />
+        <b id="exagVal">1.5×</b>
+      </div>
+      <div class="legend hidden" id="legend">
+        <span id="legendMin">--</span><i></i><span id="legendMax">--</span>
+      </div>
+    </section>
+
+    <section>
+      <h3>Explore</h3>
+      <select id="districtSelect" aria-label="Select a district">
+        <option value="">Select a district (자치구)…</option>
+      </select>
+      <div class="landmarks" id="landmarks"></div>
+    </section>
+  </aside>
+
+  <!-- District forecast card -->
+  <aside class="card hidden" id="card">
+    <button class="close" id="cardClose" aria-label="Close">×</button>
+    <div id="cardBody"></div>
+  </aside>
+
+  <!-- View controls -->
+  <div class="hud">
+    <button id="vOverview" title="Whole city">Overview</button>
+    <button id="vTour" title="Fly between landmarks">Auto tour</button>
+    <button id="v2d" title="Top-down view">2D</button>
+    <button class="compass" id="compass" title="Reset north"><svg viewBox="0 0 40 40"><path d="M20 4l6 16h-12z" fill="#f87171"/><path d="M20 36l-6-16h12z" fill="rgba(255,255,255,.7)"/></svg><b>N</b></button>
+  </div>
+
+  <div class="coords" id="coords">37.5665° N · 126.9780° E</div>
+  <div class="attribution">
+    © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+    Elevation: Mapzen Terrain Tiles · Districts: KOSTAT ·
+    Weather: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> ·
+    <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>
+  </div>
+
+  <script type="module" src="{{ url_for('static', filename='js/seoul3d.js') }}"></script>
+</body>
+</html>

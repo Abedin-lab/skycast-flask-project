@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skycast — Weather</title>
+  <meta name="theme-color" content="#0b1020" />
+  <link rel="icon" href="https://cdn.jsdelivr.net/gh/basmilius/weather-icons/production/fill/all/partly-cloudy-day.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body class="theme-clear day">
+  <!-- Animated background -->
+  <div class="bg" aria-hidden="true">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+    <div class="particles" id="particles"></div>
+  </div>
+
+  <div class="app">
+    <!-- ===== Header ===== -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="https://cdn.jsdelivr.net/gh/basmilius/weather-icons/production/fill/all/partly-cloudy-day.svg" alt="" />
+        <span>Skycast</span>
+      </div>
+
+      <div class="search" id="search">
+        <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="searchInput" type="text" placeholder="Search for a city…" autocomplete="off" spellcheck="false" aria-label="Search for a city" />
+        <kbd>/</kbd>
+        <ul class="suggestions" id="suggestions" role="listbox"></ul>
+      </div>
+
+      <div class="actions">
+        <a class="pill-link" href="/3d" title="Explore Seoul in 3D with live weather">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z M12 22V12 M21 7l-9 5-9-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          <span>3D Seoul</span>
+        </a>
+        <button class="icon-btn" id="locateBtn" title="Use my location" aria-label="Use my location">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+        <div class="unit-toggle" role="group" aria-label="Units">
+          <button data-unit="metric" class="active">°C</button>
+          <button data-unit="imperial">°F</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="recent" id="recent"></div>
+
+    <!-- ===== Error ===== -->
+    <div class="error glass hidden" id="error"></div>
+
+    <main class="grid" id="main">
+      <!-- Hero / current -->
+      <section class="glass hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <h1 id="place" class="skeleton-text">Loading…</h1>
+            <p id="placeSub" class="muted"></p>
+          </div>
+          <div class="local-time">
+            <span id="localTime">--:--</span>
+            <small id="localDate"></small>
+          </div>
+        </div>
+
+        <div class="hero-main">
+          <img id="heroIcon" class="hero-icon" alt="" />
+          <div>
+            <div class="temp"><span id="temp">--</span><span class="deg" id="tempUnit">°C</span></div>
+            <div class="condition" id="condition">—</div>
+            <div class="muted" id="hilo"></div>
+          </div>
+        </div>
+
+        <p class="summary" id="summary"></p>
+      </section>
+
+      <!-- Highlights -->
+      <section class="glass highlights">
+        <h2>Today's highlights</h2>
+        <div class="tiles" id="tiles"></div>
+      </section>
+
+      <!-- Hourly -->
+      <section class="glass hourly">
+        <div class="section-head">
+          <h2>Next 24 hours</h2>
+          <span class="muted small" id="updated"></span>
+        </div>
+        <div class="hours-scroll">
+          <div class="hours-track">
+            <svg id="chart" class="chart" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="hours" id="hours"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Daily -->
+      <section class="glass daily">
+        <h2>7-day forecast</h2>
+        <ul class="days" id="days"></ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      Weather data by <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> ·
+      Icons by <a href="https://github.com/basmilius/weather-icons" target="_blank" rel="noopener">Meteocons</a> ·
+      Built with Flask
+    </footer>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
