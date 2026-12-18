@@ -15,13 +15,17 @@ Then open http://127.0.0.1:5000
 
 from __future__ import annotations
 
+import gzip
 import json
+import mimetypes
+import os
 import time
 from pathlib import Path
 from typing import Any
 
 import requests
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, abort, jsonify, render_template, request, send_file
+from werkzeug.security import safe_join
 
 app = Flask(__name__)
 
@@ -127,10 +131,50 @@ def index():
     return render_template("index.html")
 
 
+DATA_DIR = Path(app.static_folder) / "data"
+DATA_FILES = ("seoul.json", "terrain.bin", "buildings.bin", "trees.bin")
+
+
+def data_version() -> str:
+    """Changes whenever the map data is rebuilt, so browsers can cache it forever."""
+    stamps = [int((DATA_DIR / f).stat().st_mtime) for f in DATA_FILES if (DATA_DIR / f).exists()]
+    return str(max(stamps, default=0))
+
+
 @app.route("/3d")
 def seoul_3d():
     """Interactive 3D Seoul driven by live weather."""
-    return render_template("seoul3d.html")
+    return render_template("seoul3d.html", data_version=data_version(), data_files=DATA_FILES)
+
+
+@app.route("/data/<path:name>")
+def map_data(name: str):
+    """
+    Serve the 3D map data gzip-compressed (about half the size) with long-lived
+    browser caching. The compressed copy is created on first request.
+    """
+    path = safe_join(str(DATA_DIR), name)
+    if not path or not os.path.isfile(path) or path.endswith(".gz"):
+        abort(404)
+    raw = Path(path)
+    gz = raw.with_name(raw.name + ".gz")
+    if not gz.exists() or gz.stat().st_mtime < raw.stat().st_mtime:
+        tmp = gz.with_name(f"{gz.name}.{os.getpid()}.tmp")
+        tmp.write_bytes(gzip.compress(raw.read_bytes(), compresslevel=9))
+        os.replace(tmp, gz)
+
+    versioned = bool(request.args.get("v"))
+    mimetype = mimetypes.guess_type(raw.name)[0] or "application/octet-stream"
+    use_gzip = "gzip" in request.headers.get("Accept-Encoding", "")
+    resp = send_file(gz if use_gzip else raw, mimetype=mimetype, conditional=True,
+                     max_age=31_536_000 if versioned else 3600)
+    if use_gzip:
+        resp.headers["Content-Encoding"] = "gzip"
+        resp.headers["X-Raw-Length"] = str(raw.stat().st_size)  # lets the page show real progress
+    resp.headers["Vary"] = "Accept-Encoding"
+    if versioned:
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return resp
 
 
 # --------------------------------------------------------------------------- #

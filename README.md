@@ -2,6 +2,13 @@
 
 A responsive weather application with a modern glassmorphism interface, built with **Python Flask** for the backend and **vanilla HTML/CSS/JavaScript** for the frontend.
 
+## Live demo
+
+- Dashboard: **http://203.252.136.17:60909**
+- 3D Seoul: **http://203.252.136.17:60909/3d**
+
+(Hosted on the course server; it may only be reachable from the Konkuk campus network or VPN.)
+
 ## Features
 
 - **Accurate forecasts** from [Open-Meteo](https://open-meteo.com). It blends high-resolution national weather models (KMA for Korea, ECMWF, NOAA, DWD and others) and picks the best one for each location.
@@ -33,6 +40,8 @@ A real-time 3D city built from real map data, rendered with [three.js](https://t
 - **Night mode:** lit windows, glowing roads, headlights and taillights, boat and aircraft lights
 - **Sun shadows** when zoomed in, plus animated water ripples
 - **Interactive:** hover a district for its live temperature, click it for a full forecast card, temperature heat map, landmark fly-to, auto tour, 2D view, adjustable height exaggeration
+
+**Fast loading:** the map data is sent gzip-compressed (6.1 MB shrinks to about 3.5 MB) and cached by the browser, so a second visit downloads almost nothing. All four data files start downloading at once, while the page's scripts load.
 
 ## Tech stack
 
@@ -119,6 +128,7 @@ The script copies the project to `~/skycast`, installs the requirements in a vir
 | `GET /api/weather?lat=37.54&lon=127.07&units=metric` | Current weather, 24 hours, 7 days and air quality (`units=imperial` for °F) |
 | `GET /api/search?q=Seoul` | City search / autocomplete |
 | `GET /api/districts` | Current weather for all 25 Seoul districts (one upstream request) |
+| `GET /data/<file>` | 3D map data, gzip-compressed (about half the size) and cached by the browser |
 | `GET /api/reverse?lat=..&lon=..` | Turns coordinates into a place name (for geolocation) |
 
 ## How it works

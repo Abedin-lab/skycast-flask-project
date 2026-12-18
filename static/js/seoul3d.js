@@ -46,10 +46,14 @@ const setLoad = (text, p) => {
 };
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
+// map data: served gzip-compressed and cached by the browser (see /data/ in app.py)
+const dataUrl = (name) => `/data/${name}?v=${window.SEOUL_DATA_VERSION || "0"}`;
+
 async function fetchBuffer(url, onProgress) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Could not load ${url} (${res.status})`);
-  const total = +res.headers.get("content-length") || 0;
+  // with gzip the browser hands us uncompressed bytes, so use the raw size header
+  const total = +res.headers.get("x-raw-length") || (res.headers.get("content-encoding") ? 0 : +res.headers.get("content-length")) || 0;
   if (!res.body || !total) return res.arrayBuffer();
   const reader = res.body.getReader();
   const chunks = [];
@@ -86,12 +90,18 @@ const S = {
 const env = { cloud: 0.2, rain: 0, snow: 0, fog: 0, storm: 0, windX: 0, windZ: 0, flash: 0 };
 
 /* ======================= Main ======================= */
-let meta, elev, T;
+let meta, elev, T, buildingsP, treesP;
 try {
   setLoad("Unfolding Seoul's terrain…", 0.02);
-  meta = await (await fetch("/static/data/seoul.json")).json();
+  // start every download at once; the bigger ones keep going while the terrain is built
+  const metaP = fetch(dataUrl("seoul.json")).then((r) => { if (!r.ok) throw new Error(`seoul.json ${r.status}`); return r.json(); });
+  const elevP = fetchBuffer(dataUrl("terrain.bin"), (p) => setLoad("Loading terrain…", 0.08 + p * 0.17));
+  buildingsP = fetchBuffer(dataUrl("buildings.bin"));
+  treesP = fetchBuffer(dataUrl("trees.bin")).catch(() => null);
+  buildingsP.catch(() => {});  // handled later, in loadBuildings
+  meta = await metaP;
   setLoad("Loading terrain…", 0.08);
-  elev = new Int16Array(await fetchBuffer("/static/data/terrain.bin", (p) => setLoad("Loading terrain…", 0.08 + p * 0.17)));
+  elev = new Int16Array(await elevP);
   T = meta.terrain;
 } catch (e) {
   loaderEl.classList.add("error");
@@ -429,7 +439,8 @@ let buildings = null;
 let buildingCount = 0;
 
 async function loadBuildings() {
-  const buf = await fetchBuffer("/static/data/buildings.bin", (p) => setLoad("Raising buildings…", 0.3 + p * 0.4));
+  setLoad("Raising buildings…", 0.5);
+  const buf = await buildingsP;
   setLoad("Building the skyline…", 0.72);
   await nextFrame();
   const dv = new DataView(buf);
@@ -1317,7 +1328,7 @@ let life = null;
 try {
   setLoad("Bringing the city to life…", 0.85);
   await nextFrame();
-  life = await createLife({ scene, meta, elevAt, shared, toXY, sprite: flakeTex, setLoad: (t) => setLoad(t, 0.9) });
+  life = await createLife({ scene, meta, elevAt, shared, toXY, sprite: flakeTex, treesP, setLoad: (t) => setLoad(t, 0.9) });
   mark(`life (${JSON.stringify(life.stats)})`);
 } catch (e) {
   console.warn("City life unavailable:", e);

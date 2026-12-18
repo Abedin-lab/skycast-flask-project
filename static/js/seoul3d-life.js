@@ -178,7 +178,7 @@ export async function createLife(ctx) {
 
   /* ===================== Trees ===================== */
   setLoad?.("Planting trees…");
-  const treeBuf = await fetch("/static/data/trees.bin").then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+  const treeBuf = await (ctx.treesP || fetch("/static/data/trees.bin").then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null));
   const treeData = [];
   if (treeBuf) {
     const dv = new DataView(treeBuf);

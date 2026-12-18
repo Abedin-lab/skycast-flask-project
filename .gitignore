@@ -6,3 +6,5 @@ scripts/.cache/
 *.log
 gunicorn.pid
 deploy/server.env
+static/data/*.gz
+static/data/*.tmp
