@@ -89,7 +89,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Open **http://127.0.0.1:5000** in your browser, and **http://127.0.0.1:5000/3d** for 3D Seoul.
+Open **http://203.252.136.17:60909** in your browser, and **http://203.252.136.17:60909/3d** for 3D Seoul.
 
 ### Rebuilding the 3D map data (optional)
 
