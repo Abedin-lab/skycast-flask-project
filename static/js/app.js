@@ -14,7 +14,7 @@ const store = {
   get(key, fallback) {
     try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
   },
-  set(key, value) { localStorage.setItem(key, JSON.stringify(value)); },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} },
 };
 
 // A place can be passed in the URL, e.g. /?lat=37.54&lon=127.08&name=Gwangjin-gu (used by the 3D page)
@@ -103,10 +103,20 @@ async function loadWeather(place = state.place) {
   el.body.classList.add("loading");
   el.error.classList.add("hidden");
 
+  // show the last forecast for this place straight away (if under 1 hour old),
+  // then replace it when the fresh one arrives
+  const key = `${(+place.lat).toFixed(3)},${(+place.lon).toFixed(3)},${state.units}`;
+  const last = store.get("lastWeather", null);
+  if (!state.data && last && last.key === key && Date.now() - last.at < 3600e3) {
+    state.data = last.data;
+    try { render(last.data); } catch {}
+  }
+
   try {
     const data = await api(`/api/weather?lat=${place.lat}&lon=${place.lon}&units=${state.units}`);
     state.data = data;
     render(data);
+    store.set("lastWeather", { key, at: Date.now(), data });
     addRecent(place);
   } catch (err) {
     el.error.textContent = `⚠️ ${err.message}`;

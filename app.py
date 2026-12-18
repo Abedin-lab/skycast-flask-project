@@ -20,6 +20,7 @@ import json
 import mimetypes
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,12 @@ from flask import Flask, abort, jsonify, render_template, request, send_file
 from werkzeug.security import safe_join
 
 app = Flask(__name__)
+
+# Re-use HTTPS connections to the weather service (saves a TLS handshake per call)
+http = requests.Session()
+http.mount("https://", requests.adapters.HTTPAdapter(pool_connections=8, pool_maxsize=32))
+# Runs the forecast and air-quality requests at the same time
+_pool = ThreadPoolExecutor(max_workers=8)
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
@@ -50,7 +57,7 @@ def cached_get(url: str, params: dict[str, Any], ttl: int = CACHE_TTL) -> Any:
     if hit and time.time() - hit[0] < ttl:
         return hit[1]
 
-    resp = requests.get(url, params=params, timeout=HTTP_TIMEOUT)
+    resp = http.get(url, params=params, timeout=HTTP_TIMEOUT)
     resp.raise_for_status()
     data = resp.json()
     _cache[key] = (time.time(), data)
@@ -126,6 +133,40 @@ def aqi_category(aqi: float | None) -> dict[str, Any] | None:
 # --------------------------------------------------------------------------- #
 # Pages
 # --------------------------------------------------------------------------- #
+@app.url_defaults
+def static_version(endpoint: str, values: dict) -> None:
+    """Add ?v=<file time> to static URLs so browsers can cache them for a long time."""
+    if endpoint == "static" and "filename" in values and "v" not in values:
+        f = Path(app.static_folder) / values["filename"]
+        if f.is_file():
+            values["v"] = int(f.stat().st_mtime)
+
+
+COMPRESSIBLE = ("text/", "application/json", "application/javascript")
+
+
+@app.after_request
+def speed_up(resp):
+    """gzip text responses and let browsers cache versioned static files."""
+    if request.endpoint == "static" and request.args.get("v") and resp.status_code == 200:
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    if request.endpoint == "static" and resp.status_code == 200:
+        resp.direct_passthrough = False  # let small static files be compressed too
+    if (
+        resp.status_code == 200
+        and not resp.direct_passthrough
+        and "gzip" in request.headers.get("Accept-Encoding", "")
+        and resp.mimetype.startswith(COMPRESSIBLE)
+        and "Content-Encoding" not in resp.headers
+    ):
+        body = resp.get_data()
+        if len(body) > 1024:
+            resp.set_data(gzip.compress(body, compresslevel=6))
+            resp.headers["Content-Encoding"] = "gzip"
+            resp.headers["Vary"] = "Accept-Encoding"
+    return resp
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -336,6 +377,17 @@ def weather():
         ),
     }
 
+    # forecast and air quality are fetched in parallel
+    aq_future = _pool.submit(
+        cached_get,
+        AIR_QUALITY_URL,
+        {
+            "latitude": params["latitude"],
+            "longitude": params["longitude"],
+            "timezone": "auto",
+            "current": "us_aqi,pm2_5,pm10",
+        },
+    )
     try:
         fc = cached_get(FORECAST_URL, params)
     except requests.RequestException:
@@ -343,16 +395,8 @@ def weather():
 
     # Air quality is a nice extra — don't fail the whole request if it's down.
     try:
-        aq = cached_get(
-            AIR_QUALITY_URL,
-            {
-                "latitude": params["latitude"],
-                "longitude": params["longitude"],
-                "timezone": "auto",
-                "current": "us_aqi,pm2_5,pm10",
-            },
-        ).get("current", {})
-    except requests.RequestException:
+        aq = aq_future.result(timeout=HTTP_TIMEOUT + 2).get("current", {})
+    except Exception:
         aq = {}
 
     cur = fc["current"]

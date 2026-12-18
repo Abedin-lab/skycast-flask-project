@@ -26,7 +26,7 @@
   <!-- fetch the 3D scripts early (must come after the import map) -->
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin="anonymous" />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js" crossorigin="anonymous" />
-  <link rel="modulepreload" href="{{ url_for('static', filename='js/seoul3d-life.js') }}" />
+  <link rel="modulepreload" href="/static/js/seoul3d-life.js" />
 </head>
 <body>
   <canvas id="scene" aria-label="3D map of Seoul"></canvas>
